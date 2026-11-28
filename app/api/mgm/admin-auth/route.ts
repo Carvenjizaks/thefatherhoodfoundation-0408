@@ -1,20 +1,20 @@
 import { NextRequest, NextResponse } from "next/server"
 import { cookies } from "next/headers"
+import { createMgmAdminSessionToken, verifyMgmAdminPassword } from "@/lib/mgm/admin-auth"
 
-export async function POST(request: NextRequest) {
+export async function POST(_request: NextRequest) {
   try {
-    const { password } = await request.json()
-    const adminPassword = process.env.ADMIN_DASHBOARD_PASSWORD
-
-    if (!adminPassword || password !== adminPassword) {
+    const body = await _request.json()
+    if (!verifyMgmAdminPassword(body?.password)) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
     const cookieStore = await cookies()
-    cookieStore.set("mgm_admin_auth", "true", {
+    cookieStore.set("mgm_admin_auth", createMgmAdminSessionToken(), {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
-      maxAge: 60 * 60 * 8, // 8 hours
+      sameSite: "lax",
+      maxAge: 60 * 60 * 8,
       path: "/",
     })
 
