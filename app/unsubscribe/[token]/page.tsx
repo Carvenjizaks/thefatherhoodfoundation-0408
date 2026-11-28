@@ -1,16 +1,16 @@
-import { createClient } from "@/lib/supabase/server"
+import { createAdminClient } from "@/lib/supabase/server"
 import UnsubscribeClient from "./unsubscribe-client"
 
 export default async function UnsubscribePage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params
-  const supabase = await createClient()
-
-  const { data: sub } = await supabase
-    .from("mgm_subscriptions")
-    .select("id, husband_first_name, wife_first_name, husband_preference_token, wife_preference_token, couple_preference_token")
-    .or(`husband_preference_token.eq.${token},wife_preference_token.eq.${token},couple_preference_token.eq.${token}`)
-    .eq("is_active", true)
-    .maybeSingle()
+  const supabase = createAdminClient()
+  const selectFields = "id, husband_first_name, wife_first_name, husband_preference_token, wife_preference_token, couple_preference_token"
+  const tokenMatches = await Promise.all([
+    supabase.from("mgm_subscriptions").select(selectFields).eq("husband_preference_token", token).eq("is_active", true).maybeSingle(),
+    supabase.from("mgm_subscriptions").select(selectFields).eq("wife_preference_token", token).eq("is_active", true).maybeSingle(),
+    supabase.from("mgm_subscriptions").select(selectFields).eq("couple_preference_token", token).eq("is_active", true).maybeSingle(),
+  ])
+  const sub = tokenMatches.map((result) => result.data).find(Boolean) || null
 
   if (!sub) {
     return (
