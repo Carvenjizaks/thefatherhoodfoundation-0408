@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
-import { createClient } from "@/lib/supabase/server"
+import { createAdminClient } from "@/lib/supabase/server"
+import { isMgmAdminRequest } from "@/lib/mgm/admin-auth"
 import { getEmailContent, MGM_EMAIL_CONTENT } from "@/lib/mgm/email-content"
 import { buildWelcomeEmail, buildNurtureEmail, buildAnniversaryEmail } from "@/lib/mgm/email-templates"
 import { sendMgmEmail } from "@/lib/mgm/send"
@@ -32,9 +33,12 @@ export async function POST(request: NextRequest) {
     const body = await request.json()
     const { subscriptionId, testEmail, month = 1 } = body
 
-    // Validate admin access
+    // Test email delivery is restricted to a signed MGM admin session or a
+    // configured cron secret; supplying a recipient never grants access.
     const adminSecret = request.headers.get("x-admin-secret")
-    if (adminSecret !== process.env.CRON_SECRET && !testEmail) {
+    const cronSecret = process.env.CRON_SECRET
+    const isAdmin = await isMgmAdminRequest()
+    if (!isAdmin && (!cronSecret || adminSecret !== cronSecret)) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
@@ -51,7 +55,7 @@ export async function POST(request: NextRequest) {
       }, { status: 400 })
     }
 
-    const supabase = await createClient()
+    const supabase = createAdminClient()
     let subscription: any = null
 
     if (subscriptionId) {
