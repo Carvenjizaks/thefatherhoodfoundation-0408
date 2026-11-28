@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server"
 import { createAdminClient } from "@/lib/supabase/server"
-import { isOwner, unauthorizedResponse } from "@/lib/admin-auth"
+import { hashAdminPassword, isOwner, unauthorizedResponse, verifyAdminPassword } from "@/lib/admin-auth"
 
 // GET - List all admin users (owner only)
 export async function GET() {
@@ -62,7 +62,7 @@ export async function POST(request: Request) {
       .from("admin_users")
       .insert({
         email,
-        password_hash: password, // In production, hash with bcrypt
+        password_hash: hashAdminPassword(password),
         first_name: firstName,
         last_name: lastName,
         role: userRole,
@@ -113,7 +113,7 @@ export async function PATCH(request: Request) {
       if (!currentPassword) {
         return NextResponse.json({ error: "Current password required" }, { status: 400 })
       }
-      if (targetUser.password_hash !== currentPassword) {
+      if (!verifyAdminPassword(targetUser.password_hash, currentPassword)) {
         return NextResponse.json({ error: "Current password is incorrect" }, { status: 400 })
       }
     }
@@ -121,7 +121,7 @@ export async function PATCH(request: Request) {
     // Update the password
     const { error } = await supabase
       .from("admin_users")
-      .update({ password_hash: newPassword, updated_at: new Date().toISOString() })
+      .update({ password_hash: hashAdminPassword(newPassword), updated_at: new Date().toISOString() })
       .eq("id", id)
 
     if (error) {
