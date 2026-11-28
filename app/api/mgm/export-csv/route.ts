@@ -1,13 +1,11 @@
-import { NextRequest, NextResponse } from "next/server"
-import { cookies } from "next/headers"
-import { createClient } from "@/lib/supabase/server"
+import { NextResponse } from "next/server"
+import { createAdminClient } from "@/lib/supabase/server"
+import { isMgmAdminRequest } from "@/lib/mgm/admin-auth"
 
-export async function GET(request: NextRequest) {
-  const cookieStore = await cookies()
-  const authenticated = cookieStore.get("mgm_admin_auth")?.value === "true"
-  if (!authenticated) return new NextResponse("Unauthorized", { status: 401 })
+export async function GET() {
+  if (!(await isMgmAdminRequest())) return new NextResponse("Unauthorized", { status: 401 })
 
-  const supabase = await createClient()
+  const supabase = createAdminClient()
   const { data: subs } = await supabase
     .from("mgm_subscriptions")
     .select("*")
