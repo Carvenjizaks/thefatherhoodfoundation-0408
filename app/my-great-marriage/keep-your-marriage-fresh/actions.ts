@@ -1,6 +1,6 @@
 "use server"
 
-import { createClient } from "@/lib/supabase/server"
+import { createAdminClient } from "@/lib/supabase/server"
 import { buildWelcomeEmail, buildAdminNotificationEmail } from "@/lib/mgm/email-templates"
 import { sendMgmEmail } from "@/lib/mgm/send"
 import { getNextNurtureSendAt } from "@/lib/mgm/schedule"
@@ -26,7 +26,7 @@ export type SignupResult =
 
 export async function submitMgmSignup(data: SignupFormData): Promise<SignupResult> {
   try {
-    const supabase = await createClient()
+    const supabase = createAdminClient()
 
     const hEmail = data.husbandEmail.toLowerCase().trim()
     const wEmail = data.wifeEmail.toLowerCase().trim()
