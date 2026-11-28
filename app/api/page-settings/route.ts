@@ -1,5 +1,6 @@
 import { createAdminClient } from "@/lib/supabase/server"
 import { NextResponse } from "next/server"
+import { unauthorizedResponse, verifyAdminRequest } from "@/lib/admin-auth"
 
 export async function GET() {
   try {
@@ -19,6 +20,8 @@ export async function GET() {
 }
 
 export async function PUT(request: Request) {
+  if (!(await verifyAdminRequest())) return unauthorizedResponse()
+
   try {
     const { page_path, is_visible, hidden_message } = await request.json()
 
