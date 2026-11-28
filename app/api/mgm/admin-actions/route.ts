@@ -1,20 +1,15 @@
 import { NextRequest, NextResponse } from "next/server"
-import { cookies } from "next/headers"
-import { createClient } from "@/lib/supabase/server"
+import { createAdminClient } from "@/lib/supabase/server"
+import { isMgmAdminRequest } from "@/lib/mgm/admin-auth"
 import { buildWelcomeEmail } from "@/lib/mgm/email-templates"
 import { sendMgmEmail } from "@/lib/mgm/send"
 
-async function isAdmin() {
-  const cookieStore = await cookies()
-  return cookieStore.get("mgm_admin_auth")?.value === "true"
-}
-
 export async function POST(request: NextRequest) {
-  if (!(await isAdmin())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  if (!(await isMgmAdminRequest())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
 
   const body = await request.json()
   const { action, subId, subIds, subject, body: emailBody, scheduledAt, recipientType } = body
-  const supabase = await createClient()
+  const supabase = createAdminClient()
 
   if (action === "mark_inactive") {
     const { error } = await supabase.from("mgm_subscriptions").update({ is_active: false }).eq("id", subId)
