@@ -1,6 +1,6 @@
-import { cookies } from "next/headers"
 import { redirect } from "next/navigation"
-import { createClient } from "@/lib/supabase/server"
+import { createAdminClient } from "@/lib/supabase/server"
+import { isMgmAdminRequest } from "@/lib/mgm/admin-auth"
 import AdminDashboardClient from "./admin-client"
 
 export default async function AdminPage({
@@ -10,15 +10,11 @@ export default async function AdminPage({
 }) {
   const { search } = await searchParams
 
-  // Password gate
-  const cookieStore = await cookies()
-  const authenticated = cookieStore.get("mgm_admin_auth")?.value === "true"
-
-  if (!authenticated) {
+  if (!(await isMgmAdminRequest())) {
     redirect("/admin/mygreatmarriage/login")
   }
 
-  const supabase = await createClient()
+  const supabase = createAdminClient()
 
   // Stats
   const { count: totalActive } = await supabase
@@ -51,8 +47,9 @@ export default async function AdminPage({
     .order("created_at", { ascending: false })
     .limit(20)
 
-  if (search) {
-    query = query.or(`husband_email.ilike.%${search}%,wife_email.ilike.%${search}%`)
+  const safeSearch = search?.replace(/[^a-zA-Z0-9@.+_-]/g, "")
+  if (safeSearch) {
+    query = query.or("husband_email.ilike.%"+safeSearch+"%,wife_email.ilike.%"+safeSearch+"%")
   }
 
   const { data: subscriptions } = await query
