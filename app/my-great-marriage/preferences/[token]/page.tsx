@@ -1,17 +1,15 @@
-import { createClient } from "@/lib/supabase/server"
+import { createAdminClient } from "@/lib/supabase/server"
 import PreferencesClient from "./preferences-client"
 
 export default async function PreferencesPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params
-  const supabase = await createClient()
-
-  // Find subscription by any of the three tokens
-  const { data: sub } = await supabase
-    .from("mgm_subscriptions")
-    .select("*")
-    .or(`husband_preference_token.eq.${token},wife_preference_token.eq.${token},couple_preference_token.eq.${token}`)
-    .eq("is_active", true)
-    .maybeSingle()
+  const supabase = createAdminClient()
+  const tokenMatches = await Promise.all([
+    supabase.from("mgm_subscriptions").select("*").eq("husband_preference_token", token).eq("is_active", true).maybeSingle(),
+    supabase.from("mgm_subscriptions").select("*").eq("wife_preference_token", token).eq("is_active", true).maybeSingle(),
+    supabase.from("mgm_subscriptions").select("*").eq("couple_preference_token", token).eq("is_active", true).maybeSingle(),
+  ])
+  const sub = tokenMatches.map((result) => result.data).find(Boolean) || null
 
   if (!sub) {
     return (
