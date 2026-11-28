@@ -1,17 +1,24 @@
 import { NextRequest, NextResponse } from "next/server"
-import { createClient } from "@/lib/supabase/server"
+import { createAdminClient } from "@/lib/supabase/server"
 
 export async function POST(request: NextRequest) {
   try {
     const { token, role, husbandEmails, wifeEmails, coupleEmails } = await request.json()
-    if (!token || !role) return NextResponse.json({ error: "Invalid request" }, { status: 400 })
+    const tokenColumns: Record<string, string> = {
+      husband: "husband_preference_token",
+      wife: "wife_preference_token",
+      couple: "couple_preference_token",
+    }
+    if (
+      typeof token !== "string" || token.length < 16 || token.length > 256 ||
+      typeof role !== "string" || !tokenColumns[role]
+    ) return NextResponse.json({ error: "Invalid request" }, { status: 400 })
 
-    const supabase = await createClient()
-
+    const supabase = createAdminClient()
     const { data: sub } = await supabase
       .from("mgm_subscriptions")
       .select("id")
-      .or(`husband_preference_token.eq.${token},wife_preference_token.eq.${token},couple_preference_token.eq.${token}`)
+      .eq(tokenColumns[role], token)
       .eq("is_active", true)
       .maybeSingle()
 
@@ -29,6 +36,7 @@ export async function POST(request: NextRequest) {
       updates.receive_wife_emails = !!wifeEmails
     }
 
+    if (Object.keys(updates).length === 0) return NextResponse.json({ error: "Invalid preferences" }, { status: 400 })
     const { error } = await supabase.from("mgm_subscriptions").update(updates).eq("id", sub.id)
     if (error) return NextResponse.json({ error: "Failed to update" }, { status: 500 })
 
