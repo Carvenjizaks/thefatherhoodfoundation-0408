@@ -218,17 +218,11 @@ export default function AdminDashboardPage() {
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; table: string; name: string } | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
 
-  // Helper to make authenticated fetch requests with Bearer token
-  const adminFetch = (url: string, options?: RequestInit) => {
-    const token = sessionStorage.getItem("ff_admin_token")
-    return fetch(url, {
-      ...options,
-      headers: {
-        ...options?.headers,
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-    })
-  }
+  // Admin requests use the HttpOnly session cookie set by the login endpoint.
+  const adminFetch = (url: string, options?: RequestInit) => fetch(url, {
+    ...options,
+    credentials: "same-origin",
+  })
 
   useEffect(() => {
     checkAuth()
@@ -242,42 +236,32 @@ export default function AdminDashboardPage() {
   }, [emailResult])
 
   const checkAuth = async () => {
-    const token = sessionStorage.getItem("ff_admin_token")
-    if (token) {
-      try {
-        const testResponse = await fetch("/api/admin/registrations", {
-          headers: { Authorization: `Bearer ${token}` },
-        })
-        if (testResponse.status === 401) {
-          sessionStorage.removeItem("ff_admin_token")
-          sessionStorage.removeItem("ff_admin_auth")
-          sessionStorage.removeItem("ff_admin_user")
-          setIsAuthenticated(false)
-          setCurrentUser(null)
-          setIsLoading(false)
-          return
-        }
-        // Restore user info from sessionStorage
-        const savedUser = sessionStorage.getItem("ff_admin_user")
-        if (savedUser) {
-          const user = JSON.parse(savedUser)
-          setCurrentUser(user)
-          // If owner, also fetch admin users
-          if (user.role === "owner") {
-            fetchAdminUsers(token)
-          }
-        }
-        setIsAuthenticated(true)
-        await fetchAllData()
-      } catch {
+    try {
+      const testResponse = await adminFetch("/api/admin/registrations")
+      if (testResponse.status === 401) {
         sessionStorage.removeItem("ff_admin_token")
         sessionStorage.removeItem("ff_admin_auth")
         sessionStorage.removeItem("ff_admin_user")
         setIsAuthenticated(false)
         setCurrentUser(null)
         setIsLoading(false)
+        return
       }
-    } else {
+
+      const savedUser = sessionStorage.getItem("ff_admin_user")
+      if (savedUser) {
+        const user = JSON.parse(savedUser)
+        setCurrentUser(user)
+        if (user.role === "owner") fetchAdminUsers()
+      }
+      setIsAuthenticated(true)
+      await fetchAllData()
+    } catch {
+      sessionStorage.removeItem("ff_admin_token")
+      sessionStorage.removeItem("ff_admin_auth")
+      sessionStorage.removeItem("ff_admin_user")
+      setIsAuthenticated(false)
+      setCurrentUser(null)
       setIsLoading(false)
     }
   }
@@ -296,7 +280,6 @@ export default function AdminDashboardPage() {
       
       if (response.ok) {
         const data = await response.json()
-        sessionStorage.setItem("ff_admin_token", data.token)
         sessionStorage.setItem("ff_admin_auth", "authenticated")
         sessionStorage.setItem("ff_admin_user", JSON.stringify(data.user))
         setCurrentUser(data.user)
@@ -304,7 +287,7 @@ export default function AdminDashboardPage() {
         await fetchAllData()
         // If owner, also fetch admin users
         if (data.user.role === "owner") {
-          fetchAdminUsers(data.token)
+          fetchAdminUsers()
         }
       } else {
         setIsLoading(false)
@@ -334,12 +317,9 @@ export default function AdminDashboardPage() {
     setAdminUsers([])
   }
 
-  const fetchAdminUsers = async (token?: string) => {
+  const fetchAdminUsers = async () => {
     try {
-      const authToken = token || sessionStorage.getItem("ff_admin_token")
-      const response = await fetch("/api/admin/users", {
-        headers: { Authorization: `Bearer ${authToken}` }
-      })
+      const response = await adminFetch("/api/admin/users")
       if (response.ok) {
         const data = await response.json()
         setAdminUsers(data.users || [])
